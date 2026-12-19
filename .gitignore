@@ -1,0 +1,8 @@
+node_modules/
+android/
+backend/__pycache__/
+backend/adapters/__pycache__/
+backend/.venv/
+.env
+*.py[cod]
+data/
