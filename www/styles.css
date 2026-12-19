@@ -1,8 +1,6 @@
-@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap");
-
 :root {
   color-scheme: dark;
-  font-family: "DM Sans", sans-serif;
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   background: #111214;
   color: #f4f2ee;
   font-synthesis: none;
@@ -57,6 +55,9 @@ textarea:focus, .text-input:focus { border-color: #a18be8; box-shadow: 0 0 0 3px
 .field-label { display: block; margin: 0 0 8px; color: #a8a7aa; font-size: 9px; font-weight: 700; letter-spacing: .8px; }
 .text-input { min-height: 42px; padding: 0 11px; font-size: 12px; }
 .settings-note { margin: 8px 0 0; color: #818087; font-size: 10px; line-height: 1.5; }
+.engine-mode { margin: 11px 0 0; color: var(--lime); font-size: 9px; font-weight: 700; letter-spacing: .8px; }
+.engine-mode.cloud-mode { color: var(--purple); }
+.engine-mode.invalid-mode { color: #ff9a9a; }
 .action-area { padding: 3px 0 0; text-align: center; }
 .generate-button { width: 100%; min-height: 51px; display: flex; align-items: center; justify-content: center; gap: 9px; border: 0; border-radius: 12px; background: var(--lime); color: #181a15; font-size: 13px; font-weight: 700; cursor: pointer; box-shadow: 0 8px 28px #c5f36b20; transition: transform .15s, opacity .15s; }
 .generate-button:hover:not(:disabled) { transform: translateY(-1px); }

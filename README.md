@@ -1,10 +1,11 @@
 # Remix
 
-Remix is a mobile-first dark-mode web app and Capacitor Android shell. It sends a WAV or MP3 file to a backend you configure, requests a genre change, polls the job, and offers the generated uncompressed WAV for playback and download. The frontend does not generate or simulate audio locally.
+Remix is a mobile-first dark-mode web app and Capacitor Android shell. With an empty backend URL, its built-in Web Audio engine renders a genre-specific effects chain on-device and exports uncompressed 16-bit PCM WAV. Audio stays on the device in this mode. This is audio DSP rather than AI stem generation or a new arrangement. Enter a backend URL to switch to cloud processing and job polling.
 
 ## Web and Android
 
-Set the backend URL in the app before generating. The URL is saved in this device's `localStorage`; no API key is stored in the frontend. The backend must allow the app's origin through `CORS_ORIGINS`.
+The backend URL is optional and saved in this device's `localStorage`. Leave it blank for the built-in local engine; enter an HTTP(S) URL to use a backend. No API key is stored in the frontend. The backend must allow the app's origin through `CORS_ORIGINS`.
+For Android, the build config permits cleartext HTTP only for `127.0.0.1` and `localhost` so a backend running in Termux on the same device can be used. Use HTTPS for remote backends.
 
 ```sh
 npm ci
@@ -14,6 +15,8 @@ cd android && ./gradlew assembleDebug
 ```
 
 The GitHub Actions workflow builds the same debug APK on every push and uploads it as the `remix-debug-apk` artifact. The Android project is generated in CI and is intentionally not checked in.
+
+Run the local engine unit tests with `npm test`. On-device rendering uses `OfflineAudioContext`; exceptionally long audio is limited to 15 minutes to avoid exhausting mobile memory.
 
 ## Backend
 

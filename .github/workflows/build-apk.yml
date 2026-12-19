@@ -25,7 +25,7 @@ jobs:
           distribution: temurin
           java-version: "21"
       - name: Install dependencies and prepare Android
-        run: npm install && npx cap add android && npx cap sync android
+        run: npm install && npx cap add android && node scripts/configure-android.js && npx cap sync android
       - name: Build debug APK
         working-directory: android
         run: ./gradlew assembleDebug --no-daemon

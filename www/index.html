@@ -72,16 +72,17 @@
         <section class="panel settings-panel" aria-labelledby="settings-heading">
           <div class="section-heading">
             <span class="step">↗</span>
-            <div><h2 id="settings-heading">Backend connection</h2><p>Your audio is sent to this server to make the remix.</p></div>
+            <div><h2 id="settings-heading">Backend connection</h2><p>Set a server for cloud processing, or leave this empty for local mode.</p></div>
           </div>
-          <label class="field-label" for="backend-url">BACKEND API URL</label>
+          <label class="field-label" for="backend-url">BACKEND API URL <span class="optional">OPTIONAL</span></label>
           <input id="backend-url" class="text-input" type="url" inputmode="url" placeholder="https://your-remix-server.example" autocomplete="url">
-          <p class="settings-note">Saved only on this device. Set up your own Remix API server to generate audio.</p>
+          <p id="engine-mode" class="engine-mode" role="status">BUILT-IN LOCAL ENGINE ACTIVE</p>
+          <p class="settings-note">Leave empty to remix on-device. A configured URL is saved only on this device.</p>
         </section>
 
         <div class="action-area">
           <button id="generate-button" class="generate-button" type="submit"><span>✦</span> Generate remix <span class="button-arrow">↗</span></button>
-          <p id="status-message" class="status-message" role="status" aria-live="polite">Your original stays yours. Only send audio to a backend you trust.</p>
+          <p id="status-message" class="status-message" role="status" aria-live="polite">Built-In Local Engine is active. Your audio stays on this device.</p>
         </div>
       </form>
 
@@ -103,6 +104,7 @@
 
       <footer><span class="brand-footer">remix</span><span>Make it yours.</span></footer>
     </main>
+    <script src="./remix-engine.js" defer></script>
     <script src="./app.js" defer></script>
   </body>
 </html>

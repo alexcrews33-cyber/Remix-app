@@ -5,7 +5,8 @@
   "description": "Mobile-first genre remix app",
   "scripts": {
     "android:add": "cap add android",
-    "android:sync": "cap sync android"
+    "android:sync": "cap sync android",
+    "test": "node --test"
   },
   "dependencies": {
     "@capacitor/android": "^7.4.3",

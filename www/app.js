@@ -6,6 +6,7 @@ const backendInput = document.querySelector("#backend-url");
 const promptInput = document.querySelector("#prompt");
 const generateButton = document.querySelector("#generate-button");
 const statusMessage = document.querySelector("#status-message");
+const engineMode = document.querySelector("#engine-mode");
 const uploadZone = document.querySelector("#upload-zone");
 const uploadTitle = document.querySelector("#upload-title");
 const uploadHint = document.querySelector("#upload-hint");
@@ -23,7 +24,9 @@ let originalObjectUrl = null;
 let activeRemixObjectUrl = null;
 
 backendInput.value = localStorage.getItem("remix.backendUrl") || "";
+updateEngineMode();
 
+backendInput.addEventListener("input", updateEngineMode);
 backendInput.addEventListener("change", saveBackendUrl);
 backendInput.addEventListener("blur", saveBackendUrl);
 fileInput.addEventListener("change", () => selectFile(fileInput.files?.[0]));
@@ -58,34 +61,22 @@ uploadZone.addEventListener("drop", (event) => {
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   const file = fileInput.files?.[0];
-  const backendUrl = normalizeBackendUrl(backendInput.value);
+  const backendValue = backendInput.value.trim();
+  const backendUrl = normalizeBackendUrl(backendValue);
   if (!file) return showMessage("Choose an audio file to continue.", true);
-  if (!backendUrl) return showMessage("Enter the URL of your Remix backend first.", true);
+  if (backendValue && !backendUrl) {
+    return showMessage("Use a valid HTTP or HTTPS backend URL, or clear the field for local mode.", true);
+  }
   if (!validateFile(file)) return;
 
-  const body = new FormData();
-  body.append("audio", file, file.name);
-  body.append("target_genre", selectedGenre);
-  body.append("prompt", promptInput.value.trim());
-
   setBusy(true);
-  resultPanel.classList.add("hidden");
-  showMessage("Uploading your track…");
+  clearRemixResult();
   try {
-    const response = await fetch(`${backendUrl}/api/remix`, { method: "POST", body });
-    const job = await readJsonResponse(response);
-    if (!job.job_id) throw new Error("The backend did not return a job ID.");
-    showMessage("Your track is in the queue…");
-    const finished = await pollJob(backendUrl, job.job_id);
-    const remixUrl = resolveApiUrl(backendUrl, finished.outputs?.remix);
-    if (!remixUrl) throw new Error("The job completed without a remix WAV.");
-    setAudioSource(remixAudio, remixUrl);
-    document.querySelector("#remix-name").textContent = `${selectedGenre} remix`;
-    downloadButton.href = remixUrl;
-    downloadButton.download = "remix.wav";
-    resultPanel.classList.remove("hidden");
-    resultPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    showMessage("Your remix is ready. Download the WAV or listen here.");
+    if (backendUrl) {
+      await generateWithBackend(file, backendUrl);
+    } else {
+      await generateLocally(file);
+    }
   } catch (error) {
     showMessage(error.message || "Remix generation failed.", true);
   } finally {
@@ -93,18 +84,100 @@ form.addEventListener("submit", async (event) => {
   }
 });
 
+async function generateLocally(file) {
+  if (!window.RemixEngine) throw new Error("The built-in local remix engine could not be loaded.");
+  const wav = await window.RemixEngine.render(
+    file,
+    selectedGenre,
+    promptInput.value,
+    (message) => showMessage(message),
+  );
+  const remixUrl = URL.createObjectURL(wav);
+  showRemix(remixUrl, `${selectedGenre} remix`, "remix.wav");
+  showMessage("Your local remix is ready. Your audio never left this device.");
+}
+
+async function generateWithBackend(file, backendUrl) {
+  const body = new FormData();
+  body.append("audio", file, file.name);
+  body.append("target_genre", selectedGenre);
+  body.append("prompt", promptInput.value.trim());
+  showMessage("Uploading your track…");
+
+  const response = await fetch(`${backendUrl}/api/remix`, { method: "POST", body });
+  const job = await readJsonResponse(response);
+  if (!job.job_id) throw new Error("The backend did not return a job ID.");
+  showMessage("Your track is in the queue…");
+  const finished = await pollJob(backendUrl, job.job_id);
+  const remixUrl = resolveApiUrl(backendUrl, finished.outputs?.remix);
+  if (!remixUrl) throw new Error("The job completed without a remix WAV.");
+  showRemix(remixUrl, `${selectedGenre} remix`, "remix.wav");
+  showMessage("Your remix is ready. Download the WAV or listen here.");
+}
+
+function showRemix(source, title, filename) {
+  setAudioSource(remixAudio, source);
+  document.querySelector("#remix-name").textContent = title;
+  downloadButton.href = source;
+  downloadButton.download = filename;
+  resultPanel.classList.remove("hidden");
+  resultPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function clearRemixResult() {
+  if (activeRemixObjectUrl) {
+    URL.revokeObjectURL(activeRemixObjectUrl);
+    activeRemixObjectUrl = null;
+  }
+  remixAudio.pause();
+  remixAudio.removeAttribute("src");
+  remixAudio.load();
+  downloadButton.removeAttribute("href");
+  resultPanel.classList.add("hidden");
+}
+
 function saveBackendUrl() {
   const value = backendInput.value.trim();
   if (!value) {
     localStorage.removeItem("remix.backendUrl");
+    updateEngineMode();
     return;
   }
   try {
     const url = new URL(value);
     if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error("Invalid URL");
     localStorage.setItem("remix.backendUrl", url.origin + url.pathname.replace(/\/+$/, ""));
+    updateEngineMode();
   } catch {
-    showMessage("Use a valid HTTP or HTTPS backend URL.", true);
+    localStorage.removeItem("remix.backendUrl");
+    updateEngineMode();
+  }
+}
+
+function updateEngineMode() {
+  const backendValue = backendInput.value.trim();
+  if (!backendValue) {
+    engineMode.textContent = "BUILT-IN LOCAL ENGINE ACTIVE";
+    engineMode.classList.remove("cloud-mode");
+    engineMode.classList.remove("invalid-mode");
+    showMessage("Built-In Local Engine is active. Your audio stays on this device.");
+    return;
+  }
+  if (normalizeBackendUrl(backendValue)) {
+    engineMode.textContent = "CLOUD BACKEND ACTIVE";
+    engineMode.classList.add("cloud-mode");
+    engineMode.classList.remove("invalid-mode");
+    const url = new URL(backendValue);
+    const isLoopback = ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname);
+    const insecureRemoteHttp = url.protocol === "http:" && !isLoopback;
+    showMessage(insecureRemoteHttp
+      ? "Warning: this HTTP backend is unencrypted. Use HTTPS for non-local servers."
+      : "Cloud backend selected. Your audio will be sent to that server.", insecureRemoteHttp);
+  } else {
+    engineMode.textContent = "BACKEND URL IS INVALID";
+    engineMode.classList.remove("cloud-mode");
+    engineMode.classList.add("invalid-mode");
+    showMessage("Use a valid HTTP or HTTPS backend URL, or clear it for local mode.", true);
   }
 }
 
@@ -120,6 +193,7 @@ function normalizeBackendUrl(value) {
 
 function selectFile(file) {
   if (!file || !validateFile(file)) return;
+  clearRemixResult();
   if (originalObjectUrl) URL.revokeObjectURL(originalObjectUrl);
   originalObjectUrl = URL.createObjectURL(file);
   uploadTitle.textContent = file.name;
@@ -127,8 +201,11 @@ function selectFile(file) {
   originalName.textContent = file.name;
   setAudioSource(originalAudio, originalObjectUrl);
   originalPlayer.classList.remove("hidden");
-  resultPanel.classList.add("hidden");
-  showMessage("Your original stays yours. Only send audio to a backend you trust.");
+  if (normalizeBackendUrl(backendInput.value)) {
+    showMessage("Your original stays yours. It will be sent to your configured backend.");
+  } else {
+    showMessage("Built-In Local Engine is active. Your audio stays on this device.");
+  }
 }
 
 function validateFile(file) {
